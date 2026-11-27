@@ -5,7 +5,9 @@ from __future__ import annotations
 import os
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -61,6 +63,31 @@ class NativeWidgetTests(unittest.TestCase):
         self.assertEqual(card.percent.text(), "")
         self.assertIsNone(card.bar.remaining)
         self.assertEqual(card.reset_countdown.text(), "Not provided")
+        self.assertEqual(card.reset_date.text(), "")
+
+    def test_visible_weekly_reset_tracks_each_provider_and_ticks_past_expiry(self):
+        with patch("quota_widget.ui.time.time", return_value=self.now) as clock:
+            for provider, seconds, expected in (("codex", 183600, "2 days 3h"),
+                                                ("claude", 86401, "1 day 0h")):
+                window = self.quota(bucket=provider)
+                window["resets_at"] = self.now + seconds
+                self.window.update_provider(self.observation([window], provider))
+                card = self.window.cards[provider]
+                self.assertEqual(card.reset_label.text(), "Resets in")
+                self.assertEqual(card.reset_countdown.text(), expected)
+                local_reset = datetime.fromtimestamp(window["resets_at"]).astimezone()
+                self.assertEqual(card.reset_date.text(), local_reset.strftime("%a, %b %d · %H:%M %Z"))
+                self.assertTrue(card.reset_date.isVisible())
+            claude = self.window.cards["claude"]
+            for elapsed, expected in ((2, "23h 59m"), (86400.5, "0m 01s"), (86401, "Awaiting update")):
+                clock.return_value = self.now + elapsed
+                self.window._tick()
+                self.assertEqual(claude.reset_countdown.text(), expected)
+            self.assertTrue(claude.bar.muted)
+            self.assertFalse(self.window.cards["codex"].bar.muted)
+            self.window.update_provider(self.observation([dict(self.quota(), resets_at=None)], "claude"))
+            self.assertEqual(claude.reset_countdown.text(), "Not provided")
+            self.assertEqual(claude.reset_date.text(), "")
 
     def test_multiple_buckets_are_selected_in_details_not_combined(self):
         self.window.update_provider(self.observation([
@@ -83,6 +110,29 @@ class NativeWidgetTests(unittest.TestCase):
             self.quota(used=40.0), self.quota(used=86.0, bucket="separate-model"),
         ]))
         self.assertEqual(card.number.text(), "14")
+
+    def test_reset_calendar_uses_local_dates_and_keeps_reset_text_visible(self):
+        # Seven calendar days ahead crosses a year boundary.
+        start = datetime(2026, 12, 29, 23, 45).timestamp()
+        due = datetime(2027, 1, 5, 0, 15).timestamp()
+        with patch("quota_widget.ui.time.time", return_value=start) as clock:
+            for provider in ("codex", "claude"):
+                card = self.window.cards[provider]
+                self.window.update_provider(self.observation([dict(self.quota(), resets_at=due)], provider))
+                cells = card.reset_calendar.cells
+                self.assertEqual(cells[0].text(), "Today\n29")
+                self.assertEqual(cells[7].text(), "Reset\nTue 5")
+                self.assertEqual(cells[7].property("role"), "reset")
+                for label in (card.reset_date, card.reset_countdown, card.used, card.freshness, *cells):
+                    self.assertTrue(label.isVisible())
+            clock.return_value = due - 1
+            self.window._tick()
+            self.assertEqual(cells[0].text(), "Reset\nToday")
+            clock.return_value = due
+            self.window._tick()
+            self.assertEqual(cells[0].text(), "Today\n5")
+            self.assertFalse(any(cell.property("role") == "reset" for cell in cells))
+            self.assertEqual(card.reset_countdown.text(), "Awaiting update")
 
     def test_expired_weekly_remains_explicitly_historical(self):
         self.window.update_provider(self.observation([self.quota(used=80.0, expired=True)]))
@@ -133,7 +183,7 @@ class NativeWidgetTests(unittest.TestCase):
 
     def test_compact_layout_survives_long_messages_and_notice(self):
         size = self.window.size()
-        self.assertEqual((size.width(), size.height()), (340, 316))
+        self.assertEqual((size.width(), size.height()), (340, 392))
         message = "<b>Connection status explanation</b> " * 150
         for provider in ("codex", "claude"):
             snapshot = self.observation([self.quota(used=99.95, bucket=provider)], provider, "error")

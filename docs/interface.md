@@ -1,4 +1,4 @@
-# UI and observation interface — 1.2.1
+# UI and observation interface — 1.3.1
 
 The native PySide6 window presents normalized provider observations. Network
 access, scheduling, settings, persistence and OS notifications belong to the
@@ -13,17 +13,17 @@ usage data.
 
 ## Main window
 
-`quota_widget.ui.MainWindow(demo: bool = False)` starts at **340 × 316 logical
-pixels**, which is also the minimum size. Both 104-pixel provider cards, the
+`quota_widget.ui.MainWindow(demo: bool = False)` starts at **340 × 392 logical
+pixels**, which is also the minimum size. Both 142-pixel provider cards, the
 controls and the observation footer fit without scrolling. The window can be
 enlarged with its lower-right resize grip. The small header supports moving,
 pinning, minimizing and closing the window. Closing exits the widget; it does
 not depend on a system tray.
 
 Each card shows the weekly remaining percentage, used percentage, a remaining
-capacity bar, reset countdown, observation age and a concise state. Claude's
+capacity bar, reset countdown, local reset date and time, observation age and a concise state. Claude's
 missing-data card offers an actionable connection button. Long explanations,
-source information, exact local timestamps and short-window quotas live in
+source information, observation timestamps and short-window quotas live in
 Details or escaped tooltips. The main cards never expand to accommodate a
 provider message. Demo mode has an always-visible `DEMO · Example` header badge
 and occupies the same dimensions as the regular widget.
@@ -95,8 +95,10 @@ Manual refresh is a query request, not a cache-bypass guarantee. Source metadata
 must continue to distinguish CLI observations from session observations.
 
 The main card emphasizes weekly remaining percentage, used percentage, reset
-countdown and observation age. Exact local reset times are available in a
-tooltip and Details. Missing percentages display an em dash and an unfilled
+countdown and observation age. Both cards show the scheduled weekday, date,
+time and local time zone directly below the countdown. An eight-day calendar strip
+labels today and marks the upcoming reset date for the selected allowance.
+Missing or elapsed reset times leave the strip without a reset marker. Missing percentages display an em dash and an unfilled
 bar, not zero or a full allowance. Past weekly reset timestamps leave the last
 percentage explicitly historical and awaiting a new observation. An expired
 short-window quota has no available remaining percentage in Details. The UI

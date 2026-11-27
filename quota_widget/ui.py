@@ -10,7 +10,7 @@ import copy
 import html
 import math
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QMouseEvent, QPainter, QPainterPath, QPen, QPixmap
@@ -128,7 +128,7 @@ def _age(value: object, now: float) -> str:
     return f"{elapsed // 86400}d ago"
 
 
-def _local_time(value: object) -> str:
+def _local_time(value: object, fmt: str = "%m/%d %H:%M %Z") -> str:
     timestamp = _number(value)
     if timestamp is None:
         return "Not provided"
@@ -136,23 +136,23 @@ def _local_time(value: object) -> str:
         when = datetime.fromtimestamp(timestamp).astimezone()
     except (ValueError, OSError, OverflowError):
         return "Check time"
-    return when.strftime("%m/%d %H:%M %Z")
+    return when.strftime(fmt)
 
 
 def _countdown(value: object, now: float) -> str:
     timestamp = _number(value)
     if timestamp is None:
         return "Not provided"
-    seconds = max(0, int(timestamp - now))
-    if not seconds:
+    if timestamp <= now:
         return "Awaiting update"
+    seconds = max(1, int(timestamp - now))
     days, hours = seconds // 86400, (seconds % 86400) // 3600
     minutes = (seconds % 3600) // 60
     if days:
-        return f"{days}d {hours:02d}h"
+        return f"{days} {'day' if days == 1 else 'days'} {hours}h"
     if hours:
         return f"{hours}h {minutes:02d}m"
-    return f"{minutes:02d}m {seconds % 60:02d}s"
+    return f"{minutes}m {seconds % 60:02d}s"
 
 
 def _tooltip(text: str) -> str:
@@ -280,6 +280,64 @@ class CapacityBar(QWidget):
             painter.drawRoundedRect(fill, self.height() / 2, self.height() / 2)
 
 
+class ResetCalendar(QWidget):
+    """Eight local dates include both today and a reset one week from today."""
+
+    def __init__(self, accent: str):
+        super().__init__()
+        self.setFixedHeight(36)
+        self.setStyleSheet(f"""
+            QLabel {{background: #111a23; border-radius: 4px; color: {COLORS['muted']};
+                     font-size: 10px;}}
+            QLabel[role="today"] {{border: 1px solid #657888; color: {COLORS['text']};}}
+            QLabel[role="reset"] {{background: {accent}; color: #102027; font-weight: bold;}}
+        """)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 2, 0, 0)
+        layout.setSpacing(3)
+        self.cells = []
+        for _ in range(8):
+            cell = QLabel()
+            cell.setTextFormat(Qt.TextFormat.PlainText)
+            cell.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(cell, 1)
+            self.cells.append(cell)
+        self._dates = None
+
+    def set_schedule(self, reset: float | None, now: float):
+        today = datetime.fromtimestamp(now).date()
+        try:
+            due = datetime.fromtimestamp(reset).date() if reset is not None and reset > now else None
+        except (OverflowError, OSError, ValueError):
+            due = None
+        if self._dates == (today, due):
+            return
+        self._dates = (today, due)
+        start = today
+        if due is not None and (due - today).days > 7:
+            start = due - timedelta(days=7)
+        for offset, cell in enumerate(self.cells):
+            day = start + timedelta(days=offset)
+            role = "reset" if day == due else "today" if day == today else "day"
+            weekday = day.strftime("%a")
+            if role == "reset":
+                caption = "Today" if day == today else f"{weekday} {day.day}"
+                cell.setText(f"Reset\n{caption}")
+            else:
+                caption = "Today" if day == today else weekday
+                cell.setText(f"{caption}\n{day.day}")
+            description = day.strftime("%A, %B %d, %Y")
+            if role == "reset":
+                description += " · Scheduled reset"
+            if day == today:
+                description += " · Today"
+            cell.setAccessibleName(description)
+            cell.setToolTip(description)
+            cell.setProperty("role", role)
+            cell.style().unpolish(cell)
+            cell.style().polish(cell)
+
+
 class ProviderCard(QFrame):
     action = Signal(str)
 
@@ -292,10 +350,10 @@ class ProviderCard(QFrame):
         self._options: tuple = ()
         self.setObjectName("providerCard")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setFixedHeight(104)
+        self.setFixedHeight(142)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 7, 10, 8)
-        layout.setSpacing(3)
+        layout.setSpacing(2)
 
         heading = QHBoxLayout()
         heading.setSpacing(6)
@@ -331,16 +389,24 @@ class ProviderCard(QFrame):
         self.bar = CapacityBar(self.accent)
         layout.addWidget(self.bar)
 
+        timing = QHBoxLayout()
+        timing.setSpacing(4)
+        self.reset_label = _label("Weekly reset", 12, COLORS["text"], 550)
+        self.reset_countdown = _label("Not provided", 12, COLORS["text"], 550)
+        timing.addWidget(self.reset_label)
+        timing.addWidget(self.reset_countdown)
+        timing.addStretch(1)
+        layout.addLayout(timing)
+
         meta = QHBoxLayout()
-        meta.setSpacing(4)
-        self.reset_label = _label("Reset", 10, COLORS["quiet"])
-        self.reset_countdown = _label("Not provided", 10, COLORS["muted"])
-        meta.addWidget(self.reset_label)
-        meta.addWidget(self.reset_countdown)
+        self.reset_date = _label("", 10, COLORS["muted"])
+        meta.addWidget(self.reset_date)
         meta.addStretch(1)
         self.freshness = _label("No reading", 9, COLORS["quiet"])
         meta.addWidget(self.freshness)
         layout.addLayout(meta)
+        self.reset_calendar = ResetCalendar(self.accent)
+        layout.addWidget(self.reset_calendar)
 
         # Selection lives in the detail dialog; keeping its model here lets a
         # selected weekly bucket survive incoming observations and dialog close.
@@ -412,7 +478,10 @@ class ProviderCard(QFrame):
         ) if window else "Weekly usage is not available yet.")
         self.used.setText(f"Used {_percentage(used)}%" if used is not None else "Not available")
         self.bar.set_value(remaining, historical)
+        self.reset_label.setText("Resets in" if reset is not None and not expired else "Weekly reset ·")
         self.reset_countdown.setText(_countdown(reset, now))
+        self.reset_date.setText(_local_time(reset, "%a, %b %d · %H:%M %Z") if reset is not None else "")
+        self.reset_calendar.set_schedule(reset, now)
         self.reset_countdown.setToolTip(_tooltip(f"Scheduled reset: {_local_time(reset)}\nRemaining capacity is not refilled until a new reading confirms it."))
 
         badges = {
@@ -508,8 +577,8 @@ class MainWindow(QWidget):
         self.setWindowTitle("Quota Dock · Codex & Claude")
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setMinimumSize(340, 316)
-        self.resize(340, 316)
+        self.setMinimumSize(340, 392)
+        self.resize(self.minimumSize())
         self.setStyleSheet(STYLE)
         self.setWindowIcon(self._icon())
         outer = QVBoxLayout(self)

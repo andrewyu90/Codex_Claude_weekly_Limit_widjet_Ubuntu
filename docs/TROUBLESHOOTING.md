@@ -22,11 +22,11 @@ If an XKB or display error occurs before a window appears, run the local GUI-env
 
 ### Opening the `.deb` launches an archive manager
 
-Use **Open With** to select a software installer that supports `.deb` packages. Available installers vary by Ubuntu environment. **Quota Dock 1.2.1** in the application menu is the new package's initial launcher. Close the previous widget, then open this entry or the existing **Quota Dock** entry.
+Use **Open With** to select a software installer that supports `.deb` packages. Available installers vary by Ubuntu environment. **Quota Dock 1.3.1** in the application menu is the new package's initial launcher. Close the previous widget, then open this entry or the existing **Quota Dock** entry.
 
 ### The old installation still displays Korean
 
-Close the running widget, install the **1.2.1** package, and reopen it from the application menu. Version 1.2.1 lets the launcher recognize that the existing 1.2.0 runtime needs an update. The running process must be restarted to use the English interface.
+Close the running widget, install the latest package, and reopen it from the application menu. Version 1.2.1 lets the launcher recognize that the existing 1.2.0 runtime needs an update. The running process must be restarted to use the English interface.
 
 If a previous source installation is also present, its shortcut can hide the new package's entry or open the old version. In GNOME, press **Alt+F2** and run `/usr/bin/quota-widget` once. This launches the package's setup or upgrade path and updates the desktop and autostart entries the app owns. `/usr/bin/quota-widget --version` reports the version of the bundled package; it does not prepare or verify the per-user runtime. Launch the app normally to complete that update.
 

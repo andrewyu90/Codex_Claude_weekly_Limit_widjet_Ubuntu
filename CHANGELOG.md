@@ -2,6 +2,14 @@
 
 Application releases and repository-preparation changes are recorded separately. Undated historical entries describe the original distribution; they do not imply that public GitHub Releases already exist.
 
+## 1.3.1
+
+- Add a calendar strip to each provider card. It labels today and highlights the scheduled weekly reset day.
+
+## 1.3.0
+
+- Show how many days and hours remain before each weekly reset, with the local reset date and time on both provider cards.
+
 ## 1.2.1 — English interface and documentation
 
 - Translate application labels, settings, notifications, diagnostics and error messages into English.
