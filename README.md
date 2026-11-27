@@ -2,7 +2,7 @@
 
 **A compact Ubuntu desktop widget for Codex and Claude subscription usage.** See your weekly allowance, usage percentage and next reset time in one small window. Launch it from the application menu and let it start automatically when you sign in.
 
-Python · PySide6/Qt · Version **1.3.1** · [MIT License](LICENSE)
+Python · PySide6/Qt · Version **1.3.2** · [MIT License](LICENSE)
 
 ![Quota Dock showing example Codex and Claude usage in a compact English interface.](docs/preview.png)
 
@@ -70,10 +70,10 @@ When installation finishes, open **Quota Dock** from the Ubuntu application menu
 If the repository maintainer has attached a `.deb` file to **GitHub Releases**, download it and open it with a software installer, or run:
 
 ```bash
-sudo apt install ./quota-dock_1.3.1_all.deb
+sudo apt install ./quota-dock_1.3.2_all.deb
 ```
 
-Launch **Quota Dock 1.3.1** or **Quota Dock** from the application menu and wait for initial preparation to finish. The launcher downloads Qt into your own runtime environment, so the first launch also needs internet access. The package architecture `all` does not guarantee that Qt wheels are available for every processor.
+Launch **Quota Dock 1.3.2** or **Quota Dock** from the application menu and wait for initial preparation to finish. The launcher downloads Qt into your own runtime environment, so the first launch also needs internet access. The package architecture `all` does not guarantee that Qt wheels are available for every processor.
 
 To build the package yourself, see [Development and builds](#development-and-builds) and the [release guide](docs/RELEASING.md).
 

@@ -12,9 +12,10 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import QCoreApplication, QEvent, Qt, QTimer
     from PySide6.QtGui import QFontDatabase
-    from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QTableWidget
+    from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLabel, QTableWidget
+    from quota_widget.app import Controller
     from quota_widget.ui import MainWindow
     QT_AVAILABLE = True
 except ImportError:
@@ -175,6 +176,22 @@ class NativeWidgetTests(unittest.TestCase):
         finally:
             demo.close()
             demo.deleteLater()
+
+    def test_closing_dialogs_releases_their_widgets_and_timers(self):
+        controller = Controller(self.window, demo=True)
+        self.addCleanup(controller.close)
+        controller.timer.stop()
+        timers = len(self.window.findChildren(QTimer))
+        with (patch.object(controller, "demo", False),
+              patch("quota_widget.app.autostart_enabled", return_value=True),
+              patch("quota_widget.app.automatic_diagnosis", return_value={"summary": "", "actions": []})):
+            for show in (controller.settings_dialog, controller.claude_diagnostics, self.window.show_details):
+                for _ in range(3):
+                    QTimer.singleShot(0, lambda: self.app.activeModalWidget().reject())
+                    show()
+                    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+                    self.assertFalse(self.window.findChildren(QDialog))
+                    self.assertEqual(len(self.window.findChildren(QTimer)), timers)
 
     def test_footer_reflects_configured_poll_interval(self):
         self.window.set_refresh_interval(120)

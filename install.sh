@@ -114,7 +114,7 @@ for path in (root, launcher, desktop):
         fail("Installation paths must not contain line breaks.")
 
 root.mkdir(parents=True, exist_ok=True, mode=0o700)
-atomic_text(marker_file, json.dumps({"app_id": APP_ID, "version": "1.3.1"}, indent=2) + "\n", 0o600)
+atomic_text(marker_file, json.dumps({"app_id": APP_ID, "version": "1.3.2"}, indent=2) + "\n", 0o600)
 venv = root / "venv"
 python = venv / "bin/python"
 if not python.is_file():

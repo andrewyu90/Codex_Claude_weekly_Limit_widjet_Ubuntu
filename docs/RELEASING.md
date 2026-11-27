@@ -1,6 +1,6 @@
 # Building and releasing
 
-This repository automates tests and package creation. Publishing a GitHub Release or uploading to PyPI remains a separate, manual step. The current app version is **1.3.1**.
+This repository automates tests and package creation. Publishing a GitHub Release or uploading to PyPI remains a separate, manual step. The current app version is **1.3.2**.
 
 ## Local development environment
 
@@ -36,9 +36,9 @@ The current version produces these files:
 
 ```text
 dist/
-  quota_widget-1.3.1-py3-none-any.whl
-  quota_widget-1.3.1.tar.gz
-  quota-dock_1.3.1_all.deb
+  quota_widget-1.3.2-py3-none-any.whl
+  quota_widget-1.3.2.tar.gz
+  quota-dock_1.3.2_all.deb
   SHA256SUMS
 ```
 
@@ -59,7 +59,7 @@ The wheel contains the app's Python files. The `.deb` bundles that wheel and the
 | `CI` — `.github/workflows/ci.yml` | Branch pushes, pull requests, and calls from another workflow | Offscreen tests, package builds, source-distribution rebuilds, and artifact uploads in both environments |
 | `Build packages` — `.github/workflows/build.yml` | Manual execution from Actions or a pushed version tag beginning with `v` | Calls the same CI jobs to generate verified packages |
 
-The two environments are **Ubuntu 22.04 / Python 3.10** and **Ubuntu 24.04 / Python 3.12**. Each stores its own results. Tag builds check that the tag equals `v` followed by the app version. For the current version, the tag must be `v1.3.1`.
+The two environments are **Ubuntu 22.04 / Python 3.10** and **Ubuntu 24.04 / Python 3.12**. Each stores its own results. Tag builds check that the tag equals `v` followed by the app version. For the current version, the tag must be `v1.3.2`.
 
 The workflows request `contents: read` repository permissions, and checkout does not persist Git credentials. They do not use service account secrets. External network access is needed to obtain GitHub Actions code, public system packages, and Python dependencies. The tests do not query usage from real accounts.
 
@@ -79,7 +79,7 @@ Artifacts are configured for **14 days** of retention, subject to repository pol
 Perform these steps when you decide to distribute a release. Preparing the project or building it in Actions does not publish a Release.
 
 1. Check CI for the commit to release. If changing the version, keep `pyproject.toml` and `quota_widget/__init__.py` consistent, and update the installation marker, application-menu version label, and `CHANGELOG.md`.
-2. Create and push a version tag on that commit, then wait for **Build packages** to finish. The current version uses `v1.3.1`. Do not reuse a published tag for different code.
+2. Create and push a version tag on that commit, then wait for **Build packages** to finish. The current version uses `v1.3.2`. Do not reuse a published tag for different code.
 3. Download the packages and `SHA256SUMS` from one environment in the same run. Keep those files together rather than mixing outputs from different environments, and confirm that both environments passed.
 4. Open **Releases → Draft a new release** and select that tag. Describe the changes, installation steps, experimental Claude control interface, and limits of real-account and desktop validation.
 5. Attach the `.deb`, wheel, source `.tar.gz`, and `SHA256SUMS`, then save the draft.

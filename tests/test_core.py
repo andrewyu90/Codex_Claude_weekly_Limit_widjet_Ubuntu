@@ -253,7 +253,7 @@ class AlarmBehaviourTests(unittest.TestCase):
 
 
 FAKE_SERVER = r'''
-import json, os, signal, sys
+import json, os, signal, sys, time
 mode, log_path = sys.argv[1:]
 if mode == "ignore-term":
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
@@ -283,6 +283,11 @@ for line in sys.stdin:
     else:
         raise RuntimeError("unexpected method: " + str(method))
     send({"id": request["id"], "result": result})
+    if method == "account/rateLimits/read" and mode == "exit-with-child":
+        if os.fork() == 0:
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            time.sleep(5)
+        os._exit(0)
 '''
 
 
@@ -351,6 +356,18 @@ class CodexTransportTests(unittest.TestCase):
         self.assertEqual(provider.fetch()["state"], "unsupported")
         methods = [r["request"].get("method") for r in self.records()]
         self.assertEqual(methods, ["initialize", "initialized", "account/read"])
+
+    def test_reconnect_releases_pipes_held_by_previous_servers_child(self):
+        provider = self.provider("exit-with-child")
+        self.assertEqual(provider.fetch()["state"], "ok")
+        previous = provider.proc
+        previous.wait(timeout=1)
+        provider.command[2] = "normal"
+        started = time.monotonic()
+        self.assertEqual(provider.fetch()["state"], "ok")
+        self.assertTrue(previous.stdout.closed)
+        self.assertTrue(previous.stdin.closed)
+        self.assertLess(time.monotonic() - started, 3)
 
     def test_timeout_cleans_up_child_process(self):
         provider = self.provider("timeout", timeout=0.2)

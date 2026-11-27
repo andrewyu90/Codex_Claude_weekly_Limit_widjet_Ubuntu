@@ -70,7 +70,11 @@ if mode == "messages_limit":
     time.sleep(10)
 if mode in ("hang", "child"):
     if mode == "child":
-        child = subprocess.Popen([sys.executable, "-c", "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)"])
+        # Ignored signals survive exec. The child is TERM-resistant before
+        # its PID is published, even if the test immediately calls abort().
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
         record({"child":child.pid})
     record({"waiting":True})
     time.sleep(30)
@@ -374,8 +378,18 @@ class ClaudeProviderTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(results[0]["error_code"], "cancelled")
         self.assertIsNone(instance.proc)
+        # The kernel delivers group SIGKILL asynchronously to the grandchild.
         status = Path(f"/proc/{children[-1]}/stat")
-        self.assertTrue(not status.exists() or status.read_text().split()[2] == "Z")
+        deadline = time.monotonic() + 1
+        while time.monotonic() < deadline:
+            try:
+                if status.read_text().rsplit(")", 1)[1].split()[0] == "Z":
+                    break
+            except FileNotFoundError:
+                break
+            time.sleep(0.01)
+        else:
+            self.fail("Claude descendant survived cancellation")
         self.assertEqual(instance.fetch()["error_code"], "cancelled")
 
     def test_version_preflight_checks_supported_version_and_exact_safe_flags(self):

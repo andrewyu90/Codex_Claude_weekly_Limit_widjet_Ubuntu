@@ -1,4 +1,4 @@
-# UI and observation interface — 1.3.1
+# UI and observation interface — 1.3.2
 
 The native PySide6 window presents normalized provider observations. Network
 access, scheduling, settings, persistence and OS notifications belong to the

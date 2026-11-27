@@ -319,39 +319,44 @@ class Controller(QObject):
             return
         dialog = SettingsDialog(self.settings, self.window)
         dialog.connection_action.connect(self.action)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            new = dialog.values()
-            try:
-                autostart(dialog.start_at_login.isChecked())
-                save_settings(new)
-            except (OSError, ValueError) as exc:
-                QMessageBox.warning(self.window, "Settings could not be saved", str(exc))
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
-            previous = self.settings
-            self.settings = new
-            if new["codex_binary"] != previous["codex_binary"]:
-                self._retire(self.providers["codex"])
-                self.providers["codex"] = CodexProvider(new["codex_binary"])
-                self.busy["codex"] = False
-                self.retry_not_before["codex"] = 0.0
-            changed_claude = (new["claude_binary"] != previous["claude_binary"] or
-                             new["claude_auto_query"] != previous["claude_auto_query"])
-            if changed_claude:
-                old = self.providers.pop("claude", None)
-                if old:
-                    self._retire(old)
-                self.busy["claude"] = False
-                self.failures["claude"] = 0
-                self.retry_not_before["claude"] = 0.0
-                self.last_attempt["claude"] = None
-                if new["claude_auto_query"]:
-                    self.providers["claude"] = ClaudeProvider(new["claude_binary"])
-                self.raw["claude"] = read_observation(automatic=new["claude_auto_query"], startup=True)
-            self.window.set_pinned(new["always_on_top"])
-            self._update_interval_label()
-            for name in self.providers:
-                self.next_poll[name] = 0.0
-            self.tick()
+            new = dialog.values()
+            start_at_login = dialog.start_at_login.isChecked()
+        finally:
+            dialog.deleteLater()
+        try:
+            autostart(start_at_login)
+            save_settings(new)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self.window, "Settings could not be saved", str(exc))
+            return
+        previous = self.settings
+        self.settings = new
+        if new["codex_binary"] != previous["codex_binary"]:
+            self._retire(self.providers["codex"])
+            self.providers["codex"] = CodexProvider(new["codex_binary"])
+            self.busy["codex"] = False
+            self.retry_not_before["codex"] = 0.0
+        changed_claude = (new["claude_binary"] != previous["claude_binary"] or
+                         new["claude_auto_query"] != previous["claude_auto_query"])
+        if changed_claude:
+            old = self.providers.pop("claude", None)
+            if old:
+                self._retire(old)
+            self.busy["claude"] = False
+            self.failures["claude"] = 0
+            self.retry_not_before["claude"] = 0.0
+            self.last_attempt["claude"] = None
+            if new["claude_auto_query"]:
+                self.providers["claude"] = ClaudeProvider(new["claude_binary"])
+            self.raw["claude"] = read_observation(automatic=new["claude_auto_query"], startup=True)
+        self.window.set_pinned(new["always_on_top"])
+        self._update_interval_label()
+        for name in self.providers:
+            self.next_poll[name] = 0.0
+        self.tick()
 
     def action(self, action):
         urls = {"codex_dashboard": "https://chatgpt.com/codex/settings/usage",
@@ -423,7 +428,11 @@ class Controller(QObject):
         updates.setInterval(1000)
         updates.timeout.connect(refresh_report)
         updates.start()
-        dialog.exec()
+        try:
+            dialog.exec()
+        finally:
+            updates.stop()
+            dialog.deleteLater()
 
     def close(self):
         if self.closed:

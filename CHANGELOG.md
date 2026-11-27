@@ -2,6 +2,12 @@
 
 Application releases and repository-preparation changes are recorded separately. Undated historical entries describe the original distribution; they do not imply that public GitHub Releases already exist.
 
+## 1.3.2
+
+- Release Settings and Diagnostics dialogs and their child widgets when they close.
+- Close the old Codex server's pipes and stop its remaining child processes before reconnecting.
+- Verify Claude cancellation against the child process's eventual exit.
+
 ## 1.3.1
 
 - Add a calendar strip to each provider card. It labels today and highlights the scheduled weekly reset day.

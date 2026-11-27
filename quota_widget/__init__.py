@@ -1,3 +1,3 @@
 """Quota Dock — local Codex and Claude subscription usage widget."""
 
-__version__ = "1.3.1"
+__version__ = "1.3.2"

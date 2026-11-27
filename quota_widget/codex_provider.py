@@ -114,8 +114,10 @@ class CodexProvider:
     def _connect(self):
         if self.stopped.is_set():
             raise ProviderError("Codex usage query stopped.")
-        if self.proc is not None and self.proc.poll() is None:
-            return
+        if self.proc is not None:
+            if self.proc.poll() is None:
+                return
+            self._close_unlocked()
         executable = locate_codex(self.binary) if self.command is None else None
         if self.command is None and executable is None:
             raise ProviderError("The Codex CLI was not found. Install it and set the executable path in Settings.")
@@ -156,20 +158,27 @@ class CodexProvider:
                     raise
                 raise ProviderError("Could not read Codex usage. It will retry on the next poll.") from exc
 
+    @staticmethod
+    def _signal_group(proc, sig):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            pass
+
     def _close_unlocked(self):
         proc, self.proc = self.proc, None
         if proc is None:
             return
         try:
             if proc.poll() is None:
-                os.killpg(proc.pid, signal.SIGTERM)
-                try:
-                    proc.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                    proc.wait(timeout=2)
-        except (ProcessLookupError, OSError, subprocess.TimeoutExpired):
+                self._signal_group(proc, signal.SIGTERM)
+                proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
             pass
+        # A descendant can keep stdout open after the group leader exits.
+        # Release the reader before closing the buffered pipe from this thread.
+        self._signal_group(proc, signal.SIGKILL)
+        proc.wait(timeout=2)
         for stream in (proc.stdin, proc.stdout):
             if stream:
                 try:
@@ -191,7 +200,4 @@ class CodexProvider:
             pass
         proc = self.proc
         if proc is not None and proc.poll() is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except (ProcessLookupError, OSError):
-                pass
+            self._signal_group(proc, signal.SIGTERM)

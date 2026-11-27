@@ -22,7 +22,7 @@ If an XKB or display error occurs before a window appears, run the local GUI-env
 
 ### Opening the `.deb` launches an archive manager
 
-Use **Open With** to select a software installer that supports `.deb` packages. Available installers vary by Ubuntu environment. **Quota Dock 1.3.1** in the application menu is the new package's initial launcher. Close the previous widget, then open this entry or the existing **Quota Dock** entry.
+Use **Open With** to select a software installer that supports `.deb` packages. Available installers vary by Ubuntu environment. **Quota Dock 1.3.2** in the application menu is the new package's initial launcher. Close the previous widget, then open this entry or the existing **Quota Dock** entry.
 
 ### The old installation still displays Korean
 
